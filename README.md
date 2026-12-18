@@ -4,6 +4,9 @@
 ![C11](https://img.shields.io/badge/C-11-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
+**Try it in your browser: [kivi.mert-yuksel.com](https://kivi.mert-yuksel.com)**, kivi's own C code
+compiled to WebAssembly behind a `redis-cli`-style terminal.
+
 **kivi** is a Redis-compatible in-memory key-value server written from scratch in C, with no
 dependencies beyond libc and Linux. It speaks the Redis wire protocol (RESP), so the official
 `redis-cli`, `redis-benchmark` and any Redis client library can talk to it.
@@ -162,6 +165,19 @@ encodings, replication hooks, keyspace events).
 | `src/buf.c`, `src/mem.c`, `src/util.c` | Byte buffers, tracked allocation, parsing helpers |
 
 More detail on each decision is in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Browser demo
+
+[kivi.mert-yuksel.com](https://kivi.mert-yuksel.com) runs kivi in the browser. `web/build.sh`
+compiles the core (`resp.c`, `commands.c`, `db.c`, `dict.c`, `siphash.c`, `list.c`, `object.c`,
+`buf.c`, `mem.c`, `util.c`) unchanged to `wasm32-wasi` with Zig's clang (`pip install ziglang`) and
+inlines it into one page, `web/dist/index.html`. The parts that need an operating system are
+replaced by `web/kivi_wasm.c`: input comes from JavaScript instead of `epoll`, the AOF is kept in
+memory (and in the browser's `localStorage`), and `BGREWRITEAOF` writes its snapshot straight
+away because a browser can't `fork()`. `web/kivi.js` splits and prints commands the way
+`redis-cli` does, and `node web/test.js` checks the build.
+
+The page is served by GitHub Pages from the `gh-pages` branch.
 
 ## Limitations
 

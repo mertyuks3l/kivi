@@ -4,6 +4,7 @@
 #   make test            unit + integration tests
 #   make SANITIZE=1 test build and test with AddressSanitizer + UBSan
 #   make bench           compare against redis-server with redis-benchmark
+#   make web             build the browser demo into web/dist (needs Zig)
 
 CC      ?= cc
 CFLAGS  ?= -O2 -g
@@ -32,7 +33,7 @@ TEST_OBJ = $(TEST_SRC:tests/unit/%.c=$(BUILD)/obj/test/%.o)
 BIN      = $(BUILD)/kivi
 TEST_BIN = $(BUILD)/unit-tests
 
-.PHONY: all test unit integration bench format format-check clean
+.PHONY: all test unit integration bench web format format-check clean
 
 all: $(BIN)
 
@@ -60,6 +61,10 @@ test: unit integration
 
 bench: $(BIN)
 	./bench/run.sh ./$(BIN)
+
+web:
+	./web/build.sh
+	node web/test.js
 
 format:
 	clang-format -i src/*.c src/*.h tests/unit/*.c tests/unit/*.h

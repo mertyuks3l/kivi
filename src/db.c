@@ -10,14 +10,27 @@
 #define ACTIVE_EXPIRE_SAMPLE 20
 #define ACTIVE_EXPIRE_REPEAT_PCT 25
 
-_Static_assert(sizeof(void *) >= sizeof(int64_t), "expiry times are stored in pointers");
-
+#if UINTPTR_MAX >= UINT64_MAX
+/* 64-bit: an expiry time fits in the value pointer itself, so the expires
+ * table allocates nothing per key. */
+#define EXPIRES_VAL_FREE NULL
 static void *ms_to_ptr(int64_t ms) { return (void *)(intptr_t)ms; }
 static int64_t ptr_to_ms(void *p) { return (int64_t)(intptr_t)p; }
+#else
+/* 32-bit targets (such as the WebAssembly build): pointers are too small, so
+ * each expiry time is boxed. */
+#define EXPIRES_VAL_FREE xfree
+static void *ms_to_ptr(int64_t ms) {
+    int64_t *p = xmalloc(sizeof(*p));
+    *p = ms;
+    return p;
+}
+static int64_t ptr_to_ms(void *p) { return *(int64_t *)p; }
+#endif
 
 void db_init(db_t *db) {
     db->keys = dict_create(obj_free);
-    db->expires = dict_create(NULL);
+    db->expires = dict_create(EXPIRES_VAL_FREE);
     db->stat_expired = 0;
     db->loading = 0;
 }

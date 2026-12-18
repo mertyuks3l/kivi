@@ -3,3 +3,4 @@ build-san/
 *.aof
 *.tmp
 __pycache__/
+web/dist/

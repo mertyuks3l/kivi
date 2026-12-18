@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kivi, a Redis-compatible server in C</title>
+<meta name="claude:search" content="The website of kivi, a Redis-compatible key-value server written in C, laid out as a Unix man page. Visitors type Redis commands into a redis-cli style terminal that runs the server's own C code compiled to WebAssembly in the browser, and watch its hash table, expiry and append-only file change. Monospace text on a dark night background with lavender headings.">
+<meta name="description" content="kivi is a Redis-compatible in-memory key-value server written from scratch in C. Try it in your browser: the real C code, compiled to WebAssembly.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1020'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='20' font-weight='700' text-anchor='middle' fill='%23a9b6ff'%3Ek%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--term:#070b17;--ink:#d9ddee;--dim:#8d96b8;--lav:#a9b6ff;--pink:#f2a7d8;--line:#232c4a}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Fira Code",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:clip}
+a{color:var(--lav);text-underline-offset:3px}
+a:hover{color:#fff}
+:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:var(--pink);color:#111;padding:6px 10px}
+main{max-width:92ch;margin:0 auto;padding:28px max(16px,4vw) 96px}
+.top,.bot{display:flex;justify-content:space-between;gap:12px;color:var(--dim)}
+.top span:nth-child(2),.bot span:nth-child(2){text-align:center}
+h1{font:inherit;margin:0}
+h2{font:inherit;font-weight:600;color:var(--lav);margin:34px 0 4px}
+.i{padding-left:7ch}
+p{margin:0 0 14px}
+b,.c{color:#fff;font-weight:600}
+.n{color:var(--pink);font-weight:600}
+dl{margin:0}
+dt{margin-top:14px;color:#fff;font-weight:600}
+dd{margin:0 0 0 7ch}
+dd p{margin:0 0 8px}
+.k{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0 2ch;margin:8px 0 12px}
+.k>span:nth-child(odd){color:#fff}
+.dim{color:var(--dim)}
+pre,.scroll{overflow-x:auto}
+pre{margin:6px 0 14px;font:inherit;font-size:14px;line-height:1.5}
+code{font:inherit;color:#fff;overflow-wrap:anywhere}
+table{border-collapse:collapse;font-size:14px;margin:6px 0 10px}
+th,td{text-align:right;padding:2px 0 2px 3ch;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th{color:var(--dim);font-weight:400}
+td.w{color:#fff}
+.bot{margin-top:48px}
+.pager{position:fixed;left:0;right:0;bottom:0;background:#d9ddee;color:#0b1020;padding:4px max(16px,4vw);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* terminal */
+.term{border:1px solid var(--line);background:var(--term);margin:10px 0 8px;display:flex;flex-direction:column}
+.bar{display:flex;justify-content:space-between;gap:2ch;padding:4px 12px;border-bottom:1px solid var(--line);color:var(--dim);font-size:13px}
+#out{height:clamp(280px,48vh,460px);overflow-y:auto;padding:10px 12px 4px;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+#out .cmd{color:#fff}
+#out .p{color:var(--lav)}
+#out .err{color:var(--pink)}
+#out .sys,#out .wire{color:var(--dim)}
+form.line{display:flex;align-items:center;padding:0 12px 10px;font-size:14px}
+form.line label{color:var(--lav);white-space:pre;flex:none}
+#cmd{flex:1;background:transparent;border:0;color:#fff;font:inherit;font-size:16px;padding:6px 0;outline:none;caret-color:var(--pink)}
+.term:focus-within{border-color:#3a4677}
+.ex{display:flex;flex-wrap:wrap;gap:4px 1.5ch;margin:6px 0 14px;font-size:14px}
+.ex button,.btn{font:inherit;font-size:14px;color:var(--lav);background:none;border:0;padding:6px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#4a568a}
+.ex button:hover,.btn:hover{color:#fff}
+.opts{display:flex;flex-wrap:wrap;gap:4px 3ch;font-size:14px;margin:4px 0 10px}
+.opts label{display:flex;gap:1ch;align-items:center;cursor:pointer;min-height:36px}
+.opts input{accent-color:var(--pink);width:16px;height:16px}
+#stats{font-size:14px}
+#stats .hot{color:var(--pink)}
+details{margin:4px 0 12px;font-size:14px}
+summary{cursor:pointer;color:var(--lav);min-height:32px;display:flex;align-items:center}
+#aof{max-height:260px;overflow:auto;border-left:2px solid var(--line);padding-left:1.5ch;white-space:pre;color:var(--ink)}
+#aof .cr{color:#4a568a}
+@media(max-width:600px){body{font-size:15px}.i{padding-left:2ch}dd{margin-left:2ch}.top span:nth-child(2),.bot span:nth-child(2){display:none}.pager .h{display:none}.bar span:last-child{display:none}#out{height:clamp(260px,52vh,420px)}table{font-size:13px}th,td{padding-left:2ch}.k.o{grid-template-columns:minmax(0,1fr)}.k.o>span:nth-child(even){padding-left:2ch;margin-bottom:6px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#try">Skip to the demo</a>
+<main>
+<div class="top" aria-hidden="true"><span>KIVI(1)</span><span>User Commands</span><span>KIVI(1)</span></div>
+
+<h2 id="name">NAME</h2>
+<div class="i"><h1><span class="n">kivi</span> - a Redis-compatible in-memory key-value server, written from scratch in C</h1></div>
+
+<h2>SYNOPSIS</h2>
+<nav class="i" aria-label="Sections"><span class="c">kivi</span> [<a href="#try">--try</a>] [<a href="#description">--about</a>] [<a href="#how">--how-it-works</a>] [<a href="#commands">--commands</a>] [<a href="#performance">--benchmarks</a>] [<a href="#build">--build</a>] [<a href="https://github.com/mertyuks3l/kivi">--source</a>]</nav>
+
+<h2 id="try">TRY IT</h2>
+<div class="i">
+<p>This is kivi's own C code, compiled to WebAssembly and running in your browser. Type Redis commands as you would in <code>redis-cli</code>. Nothing is sent to a server.</p>
+
+<div class="term">
+<div class="bar" aria-hidden="true"><span>redis-cli → kivi 0.1.0 (wasm32)</span><span id="size"></span></div>
+<div id="out" role="log" aria-live="polite" aria-label="kivi output"></div>
+<form class="line" id="line" autocomplete="off">
+<label for="cmd">127.0.0.1:6379&gt; </label>
+<input id="cmd" type="text" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="send" aria-label="Command">
+</form>
+</div>
+
+<div class="ex" id="ex" aria-label="Example commands"></div>
+
+<div class="opts">
+<label><input type="checkbox" id="wire"> show RESP on the wire</label>
+<label><input type="checkbox" id="pause"> pause the 10 Hz cron</label>
+<button class="btn" type="button" id="fill">add 1,000 keys</button>
+</div>
+
+<div id="stats" class="k" aria-live="off"></div>
+<p class="dim" id="note" style="font-size:14px">With the cron paused, a growing hash table moves one bucket per command, and expired keys stay in memory until something reads them.</p>
+
+<details id="aofbox"><summary>show appendonly.aof</summary><pre id="aof"></pre></details>
+</div>
+
+<h2 id="here">WHAT RUNS HERE</h2>
+<div class="i">
+<p>The browser build compiles ten of kivi's source files unchanged: <code>resp.c</code>, <code>commands.c</code>, <code>db.c</code>, <code>dict.c</code>, <code>siphash.c</code>, <code>list.c</code>, <code>object.c</code>, <code>buf.c</code>, <code>mem.c</code> and <code>util.c</code>. A browser has no sockets, files or <code>fork()</code>, so three files are swapped for a small shim (<a href="https://github.com/mertyuks3l/kivi/blob/main/web/kivi_wasm.c">web/kivi_wasm.c</a>):</p>
+<dl>
+<dt>server.c</dt><dd><p>No <code>epoll</code> loop. Your line is split the way <code>redis-cli</code> splits it, sent as RESP bytes into the same parser, and the reply is printed in <code>redis-cli</code>'s format. The cron (active expiry, incremental rehashing) runs from a timer, 10 times a second, as on the server.</p></dd>
+<dt>aof.c</dt><dd><p>The append-only file lives in memory and is saved in your browser, so reloading the page replays it. <code>BGREWRITEAOF</code> writes the same snapshot as the server, but straight away, since there is no child process to fork. <code>SHUTDOWN</code> stops kivi and starts it again from the log, like restarting the process.</p></dd>
+<dt>main.c</dt><dd><p>No command-line options. The hash seed comes from <code>crypto.getRandomValues()</code>.</p></dd>
+</dl>
+<p>The same 60 test commands print the same output here as <code>redis-cli</code> does against the native server, apart from the port number.</p>
+</div>
+
+<h2 id="description">DESCRIPTION</h2>
+<div class="i">
+<p><b>kivi</b> speaks the Redis wire protocol (RESP), so the official <code>redis-cli</code>, <code>redis-benchmark</code> and any Redis client library can talk to it. It needs nothing beyond libc and Linux.</p>
+<p>It is a learning project built to production habits: a single-threaded <code>epoll</code> event loop, a zero-copy protocol parser, its own hash table with incremental rehashing, key expiry, and crash-safe persistence with an append-only file that is compacted in the background by a <code>fork()</code>ed child.</p>
+</div>
+
+<h2 id="how">HOW IT WORKS</h2>
+<dl class="i">
+<dt>Event loop</dt>
+<dd><p>One thread multiplexes thousands of non-blocking sockets with <code>epoll</code>. Every complete command in a client's read buffer runs in one pass, and replies are batched into a single <code>send()</code>. A reply that doesn't fit in the socket buffer switches that client to <code>EPOLLOUT</code> until it drains.</p></dd>
+<dt>RESP parser</dt>
+<dd><p>Arguments are slices into the read buffer, so a command is never copied before it runs. A command split across any number of TCP reads is parsed again when more bytes arrive. Lengths are checked before anything is allocated, so a client can't make the server reserve memory it never sends. Tick "show RESP on the wire" above to see the bytes.</p></dd>
+<dt>Hash table</dt>
+<dd><p>Growing the table never blocks: a second table is allocated and buckets move a few at a time, on each operation and in a 1 ms slice of the cron. Keys are hashed with seeded SipHash-1-3, so clients can't craft colliding keys to slow the server down.</p></dd>
+<dt>Expiry</dt>
+<dd><p>A key's TTL is checked on every access. The cron also samples keys with a TTL and keeps deleting while more than 25% of a sample had expired, within a 1 ms budget, so memory comes back even for keys nobody reads again.</p></dd>
+<dt>Append-only file</dt>
+<dd><p>Writes are logged as RESP and replayed on startup. Replies go out only after the AOF write (and <code>fsync</code> with <code>appendfsync always</code>), so a client never sees <code>OK</code> for data that isn't in the file. A crash in the middle of a write leaves a partial command, which is trimmed on the next start.</p></dd>
+<dt>Background rewrite</dt>
+<dd><p><code>BGREWRITEAOF</code> forks a child that writes a snapshot of the dataset from copy-on-write memory, while the parent keeps serving clients and buffers new writes. The buffer is appended to the snapshot and the file is swapped in with an atomic <code>rename()</code>. Table resizing pauses while the child runs, to limit copy-on-write.</p></dd>
+</dl>
+
+<h2 id="commands">COMMANDS</h2>
+<div class="i k">
+<span>Strings</span><span>SET (EX PX NX XX GET KEEPTTL), GET, MGET, MSET, INCR, DECR, INCRBY, DECRBY, APPEND, STRLEN</span>
+<span>Lists</span><span>LPUSH, RPUSH, LPOP, RPOP (with count), LLEN, LINDEX, LRANGE</span>
+<span>Keys</span><span>DEL, UNLINK, EXISTS, TYPE, RENAME, KEYS (glob patterns)</span>
+<span>Expiry</span><span>EXPIRE, PEXPIRE, EXPIREAT, PEXPIREAT, TTL, PTTL, PERSIST</span>
+<span>Server</span><span>PING, ECHO, INFO, DBSIZE, FLUSHALL, FLUSHDB, BGREWRITEAOF, CONFIG GET, SELECT 0, COMMAND, QUIT, SHUTDOWN</span>
+</div>
+
+<h2 id="options">OPTIONS</h2>
+<div class="i k o">
+<span>--bind ADDR</span><span>Numeric address to listen on. Default 127.0.0.1.</span>
+<span>--port N</span><span>TCP port, 0 picks a free one. Default 6379.</span>
+<span>--appendonly yes|no</span><span>Enable the append-only file. Default no.</span>
+<span>--appendfilename PATH</span><span>AOF location. Default appendonly.aof.</span>
+<span>--appendfsync always|everysec|no</span><span>When to fsync the AOF. Default everysec.</span>
+<span>--maxclients N</span><span>Refuse connections beyond this. Default 10000.</span>
+<span>--timeout SECS</span><span>Close clients idle this long, 0 for never. Default 0.</span>
+<span>--loglevel debug|info|warning</span><span>Log verbosity. Default info.</span>
+</div>
+
+<h2 id="performance">PERFORMANCE</h2>
+<div class="i">
+<p><code>redis-benchmark</code> against kivi and <code>redis-server</code> 7.0 with the same settings: persistence off, 50 clients, 200,000 requests, localhost, on a shared 4-vCPU cloud VM. Expect ±10% noise between runs.</p>
+<div class="scroll"><table>
+<thead><tr><th>Command</th><th>Pipeline</th><th>kivi req/s</th><th>Redis req/s</th></tr></thead>
+<tbody id="bench"></tbody>
+</table></div>
+<p>Without pipelining both servers are bound by system calls and the network, and kivi reaches roughly 80 to 100% of Redis. With pipelining they are in the same range. It isn't an even race: Redis does far more per command.</p>
+</div>
+
+<h2 id="build">BUILD</h2>
+<div class="i">
+<p>Needs Linux, a C11 compiler and <code>make</code>. The tests need Python 3.</p>
+<pre><code>git clone https://github.com/mertyuks3l/kivi
+cd kivi
+make                 # builds ./build/kivi
+./build/kivi --appendonly yes
+make test            # 23 unit test cases and 43 end-to-end tests
+make SANITIZE=1 test # the same under ASan and UBSan</code></pre>
+<p>CI runs the tests with gcc, clang, AddressSanitizer with UBSan, and Valgrind.</p>
+</div>
+
+<h2 id="bugs">BUGS</h2>
+<div class="i"><p>kivi is deliberately small. It has one database, strings and lists only (no hashes, sets or sorted sets), no replication, no RDB snapshots, no Pub/Sub, transactions or Lua, no RESP3, and no AUTH or TLS, so it should only listen on trusted interfaces. <code>fsync</code> for <code>everysec</code> runs on the main thread.</p></div>
+
+<h2 id="see-also">SEE ALSO</h2>
+<div class="i"><p><a href="https://github.com/mertyuks3l/kivi">github.com/mertyuks3l/kivi</a>, <a href="https://github.com/mertyuks3l/kivi/blob/main/docs/DESIGN.md">DESIGN.md</a>, redis-cli(1), <a href="https://mert-yuksel.com">mert-yuksel.com</a></p></div>
+
+<div class="bot" aria-hidden="true"><span>kivi 0.1.0</span><span>December 2026</span><span>KIVI(1)</span></div>
+</main>
+<div class="pager" aria-hidden="true">Manual page kivi(1) <span id="sec">NAME</span><span class="h"> (press j/k to scroll, g/G for top/bottom)</span></div>
+
+<script>
+/*KIVI_JS*/
+</script>
+<script>
+const KIVI_WASM = "__KIVI_WASM_BASE64__";
+</script>
+<script>
+{
+// ---- man page pager ----
+const sec = document.getElementById("sec");
+const hs = [...document.querySelectorAll("h2")];
+const upd = () => { let cur = hs[0]; for (const h of hs) if (h.getBoundingClientRect().top < innerHeight * .4) cur = h; sec.textContent = cur.textContent; };
+addEventListener("scroll", upd, { passive: true }); upd();
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|BUTTON|SUMMARY/.test(document.activeElement.tagName)) return;
+  const m = { j: 48, k: -48 }[e.key];
+  if (m) scrollBy(0, m); else if (e.key === "g") scrollTo(0, 0); else if (e.key === "G") scrollTo(0, document.body.scrollHeight);
+});
+
+// ---- benchmark table ----
+const bench = [["SET",1,116009,117647],["GET",1,106895,124688],["INCR",1,112613,130039],["LPUSH",1,107411,117647],["LPOP",1,104384,124456],["SET",16,2040816,1785714],["GET",16,1818182,2040816],["INCR",16,2197802,2000000],["LPUSH",16,2150538,1818182]];
+const f = n => n.toLocaleString("en-US");
+document.getElementById("bench").innerHTML = bench.map(([c, p, k, r]) =>
+  `<tr><td>${c}</td><td>${p}</td><td class="${k >= r ? "w" : ""}">${f(k)}</td><td class="${r > k ? "w" : ""}">${f(r)}</td></tr>`).join("");
+
+// ---- terminal ----
+const $ = id => document.getElementById(id);
+const out = $("out"), input = $("cmd");
+const STORE = "kivi-demo-aof";
+const examples = ["SET greeting hello", "GET greeting", "SET session abc123 EX 30", "TTL session", "RPUSH queue job1 job2 job3", "LRANGE queue 0 -1", "LPOP queue", "INCR visits", "KEYS *", "INFO keyspace", "BGREWRITEAOF", "SHUTDOWN"];
+const history = []; let hpos = 0; let kivi = null; let savedLen = -1; let saveWarned = false;
+let filled = 0; // the last key:N that "add 1,000 keys" made
+
+const esc = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function print(text, cls) {
+  const d = document.createElement("div");
+  if (cls) d.className = cls;
+  d.textContent = text;
+  out.appendChild(d);
+  while (out.childNodes.length > 400) out.firstChild.remove();
+  out.scrollTop = out.scrollHeight;
+}
+function printCmd(line) {
+  const d = document.createElement("div");
+  d.className = "cmd";
+  d.innerHTML = `<span class="p">127.0.0.1:6379&gt; </span>${esc(line)}`;
+  out.appendChild(d);
+}
+const short = (s, n = 240) => s.length > n ? s.slice(0, n) + `… (${f(s.length)} chars)` : s;
+
+function bytesToB64(b) { let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); }
+function b64ToBytes(s) { const bin = atob(s); const b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b; }
+function save() {
+  const a = kivi.aof();
+  if (a.length === savedLen) return;
+  savedLen = a.length;
+  try { localStorage.setItem(STORE, bytesToB64(a)); localStorage.setItem(STORE + "-filled", String(filled)); }
+  catch (e) { if (!saveWarned) { saveWarned = true; print("(this browser won't store the AOF, so a reload starts kivi empty)", "sys"); } }
+}
+
+const human = n => n < 1024 ? n + "B" : n < 1048576 ? (n / 1024).toFixed(1) + "K" : (n / 1048576).toFixed(2) + "M";
+function stats() {
+  const s = kivi.stats();
+  const table = s.rehashidx >= 0
+    ? `<span class="hot">rehashing ${f(s.t0)} → ${f(s.t1)} buckets, at bucket ${f(s.rehashidx)} of ${f(s.t0)}</span>`
+    : `${f(s.t0)} buckets holding ${f(s.t0used)} keys`;
+  $("stats").innerHTML =
+    `<span>keys</span><span>${f(s.keys)} (${f(s.expires)} with a TTL, ${f(s.expired)} expired so far)</span>` +
+    `<span>hash table</span><span>${table}</span>` +
+    `<span>memory</span><span>${human(s.mem)} (counted by mem.c)</span>` +
+    `<span>aof</span><span>${human(s.aof)}, rewritten ${s.rewrites} time${s.rewrites === 1 ? "" : "s"}</span>` +
+    `<span>commands</span><span>${f(s.commands)}</span>`;
+  if ($("aofbox").open) showAof();
+}
+function showAof() {
+  const a = kivi.aof();
+  const LIMIT = 4096;
+  const part = a.length > LIMIT ? a.subarray(a.length - LIMIT) : a;
+  let txt = "";
+  for (const b of part) txt += b === 13 ? "\u0001" : b === 10 ? "\n" : b >= 32 && b < 127 ? String.fromCharCode(b) : "\\x" + b.toString(16).padStart(2, "0");
+  const html = esc(txt).replace(/\u0001/g, '<span class="cr">\\r</span>');
+  $("aof").innerHTML = (a.length > LIMIT ? `<span class="cr">(last 4K of ${human(a.length)})</span>\n` : "") + (html || '<span class="cr">(empty: run a write command)</span>');
+  $("aof").scrollTop = $("aof").scrollHeight;
+}
+
+function afterReply(flags) {
+  if (flags & 2) {
+    print("kivi stopped. Starting it again and replaying the AOF…", "sys");
+    const n = kivi.restart();
+    const s = kivi.stats();
+    print(n < 0 ? "* The AOF could not be replayed, so kivi started empty" : `* DB loaded from append only file: ${n} commands, ${s.keys} keys`, "sys");
+  }
+  save(); stats();
+}
+
+function run(line) {
+  printCmd(line);
+  const word = line.trim().split(/\s+/)[0].toLowerCase();
+  if (word === "clear") { out.textContent = ""; return; }
+  if (word === "help") {
+    print("kivi understands:\n  strings  SET GET MGET MSET INCR DECR INCRBY DECRBY APPEND STRLEN\n  lists    LPUSH RPUSH LPOP RPOP LLEN LINDEX LRANGE\n  keys     DEL UNLINK EXISTS TYPE RENAME KEYS\n  expiry   EXPIRE PEXPIRE EXPIREAT PEXPIREAT TTL PTTL PERSIST\n  server   PING ECHO INFO DBSIZE FLUSHALL FLUSHDB BGREWRITEAOF CONFIG SELECT COMMAND QUIT SHUTDOWN\nType CLEAR to clear the screen. Quote arguments with spaces: SET \"my key\" \"a value\"", "sys");
+    return;
+  }
+  const r = kivi.run(line);
+  if (!r) return;
+  if (r.error) { print(r.error, "err"); return; }
+  if ($("wire").checked) print("→ " + short(Kivi.repr(r.request)), "wire");
+  if ($("wire").checked && r.reply.length) print("← " + short(Kivi.repr(r.reply)), "wire");
+  if (r.reply.length) print(r.text, r.text.startsWith("(error)") ? "err" : "");
+  afterReply(r.flags);
+}
+
+$("line").addEventListener("submit", e => {
+  e.preventDefault();
+  const line = input.value;
+  input.value = "";
+  if (!kivi) return;
+  if (line.trim()) { history.push(line); if (history.length > 200) history.shift(); }
+  hpos = history.length;
+  run(line);
+});
+input.addEventListener("keydown", e => {
+  if (e.key === "ArrowUp" && hpos > 0) { input.value = history[--hpos]; e.preventDefault(); }
+  else if (e.key === "ArrowDown") { hpos = Math.min(history.length, hpos + 1); input.value = history[hpos] || ""; e.preventDefault(); }
+  else if (e.key === "l" && e.ctrlKey) { out.textContent = ""; e.preventDefault(); }
+});
+$("out").addEventListener("click", () => { if (!getSelection().toString()) input.focus({ preventScroll: true }); });
+
+$("ex").innerHTML = examples.map(x => `<button type="button">${esc(x)}</button>`).join("");
+$("ex").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b || !kivi) return;
+  history.push(b.textContent); hpos = history.length;
+  run(b.textContent);
+});
+$("fill").addEventListener("click", () => {
+  if (!kivi) return;
+  const args = ["MSET"];
+  for (let i = 0; i < 1000; i++) { filled++; args.push("key:" + filled, String(filled)); }
+  printCmd(`MSET key:${filled - 999} ${filled - 999} … key:${filled} ${filled}`);
+  const enc = new TextEncoder();
+  const req = Kivi.encodeCommand(args.map(a => enc.encode(a)));
+  if ($("wire").checked) print("→ " + short(Kivi.repr(req)), "wire");
+  const reply = kivi.send(req);
+  print(Kivi.formatReply(Kivi.decodeReply(reply)[0]));
+  afterReply(kivi.flags());
+});
+$("aofbox").addEventListener("toggle", () => { if ($("aofbox").open) showAof(); });
+
+setInterval(() => { if (kivi && !$("pause").checked) { kivi.cron(); stats(); } }, 100);
+
+(async () => {
+  try {
+    const bytes = b64ToBytes(KIVI_WASM);
+    $("size").textContent = human(bytes.length) + " of wasm";
+    kivi = await Kivi.load(bytes, l => console.log("kivi:", l));
+    let saved = null;
+    try { const s = localStorage.getItem(STORE); if (s) saved = b64ToBytes(s); } catch (e) {}
+    if (saved && !saved.length) saved = null;
+    const n = kivi.init(saved);
+    print("kivi 0.1.0 is running in this page. Type HELP for the command list.", "sys");
+    if (saved && n >= 0) print(`* DB loaded from append only file: ${n} commands, ${kivi.stats().keys} keys`, "sys");
+    if (saved && n < 0) print("* The saved AOF could not be replayed, so kivi started empty", "sys");
+    try { filled = saved ? +localStorage.getItem(STORE + "-filled") || 0 : 0; } catch (e) {}
+    stats();
+  } catch (e) {
+    print("kivi could not start here: this browser blocked WebAssembly (" + e.message + "). The source and build steps are below.", "err");
+    input.disabled = true;
+  }
+})();
+}
+</script>
+</body>
+</html>
