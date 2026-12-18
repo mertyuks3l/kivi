@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: Build and test (${{ matrix.cc }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install redis-tools (for the redis-cli compatibility tests)
+        run: sudo apt-get update && sudo apt-get install -y redis-tools
+      - name: Build
+        run: make WERROR=1 CC=${{ matrix.cc }}
+      - name: Unit and integration tests
+        run: make test WERROR=1 CC=${{ matrix.cc }}
+
+  sanitizers:
+    name: AddressSanitizer + UBSan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y redis-tools
+      - name: Tests with ASan/UBSan (leaks fail the build)
+        run: make test SANITIZE=1 WERROR=1 CC=gcc
+
+  valgrind:
+    name: Valgrind
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y valgrind
+      - run: make build/unit-tests
+      - run: valgrind --error-exitcode=1 --leak-check=full ./build/unit-tests
+
+  format:
+    name: clang-format
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: make format-check

@@ -1,0 +1,5 @@
+build/
+build-san/
+*.aof
+*.tmp
+__pycache__/
